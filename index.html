@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>The Guesser | By OPERATOR’s GAMES</title>
+<style>
+  body {
+    font-family: 'Segoe UI', sans-serif;
+    background: #111;
+    color: #eee;
+    padding: 20px;
+    margin: 0;
+  }
+  header {
+    background: #1c1c1c;
+    padding: 15px;
+    text-align: center;
+    font-weight: bold;
+    font-size: 1.3rem;
+  }
+  header a {
+    color: #aaf;
+    margin: 0 20px;
+    text-decoration: none;
+  }
+  .container {
+    max-width: 700px;
+    margin: auto;
+    background: #1e1e1e;
+    padding: 20px;
+    border-radius: 10px;
+  }
+  #masked {
+    font-size: 1.8rem;
+    letter-spacing: 0.4rem;
+    background: #222;
+    color: #fff;
+    resize: none;
+    text-align: center;
+    width: 100%;
+    height: 60px;
+    border: none;
+    margin-bottom: 20px;
+    user-select: none;
+  }
+  .flex {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-bottom: 20px;
+  }
+  .flex input {
+    width: 3em;
+    font-size: 1.5rem;
+    padding: 8px;
+    border-radius: 5px;
+    border: none;
+    text-transform: lowercase;
+    background: #222;
+    color: #eee;
+    text-align: center;
+  }
+  .flex input:disabled {
+    background: #444;
+    color: #888;
+  }
+  button {
+    background: #4c8;
+    color: #000;
+    font-weight: bold;
+    border: none;
+    border-radius: 6px;
+    padding: 12px 20px;
+    cursor: pointer;
+    font-size: 1rem;
+  }
+  button:hover {
+    background: #6fa;
+  }
+  #base64input {
+    background: #222;
+    color: #eee;
+    border-radius: 5px;
+    border: none;
+    padding: 10px;
+    margin-bottom: 15px;
+    font-family: monospace;
+    font-size: 1rem;
+    resize: vertical;
+  }
+  #tries {
+    text-align: center;
+    font-size: 1.2rem;
+    margin-bottom: 10px;
+  }
+  #message {
+    height: 24px;
+    font-weight: bold;
+    text-align: center;
+    margin-bottom: 20px;
+  }
+  .green {
+    color: #6f6;
+  }
+  .red {
+    color: #f66;
+  }
+</style>
+</head>
+<body>
+<header>
+  The Guesser | By OPERATOR’s GAMES
+  &nbsp;&nbsp;&nbsp;
+  <a href="index.html">🔠 Guesser</a>
+  <a href="encoder.html">🛠️ Encoder</a>
+</header>
+
+<div class="container">
+  <div><strong>Instructions:</strong> Guess a letter and position (0-based). _ = unknown, | = space</div>
+  <textarea id="masked" rows="2" readonly>Paste a guesser ticket code and load...</textarea>
+
+  <div class="flex" aria-label="Guess inputs">
+    <input id="letterGuess" maxlength="3" placeholder="a" title="Guess letter" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
+    <input id="posGuess" type="number" min="0" placeholder="pos" title="Position (0-based)" />
+  </div>
+
+  <button id="loadcodebtn">▶ Load Guesser Ticket</button>
+
+  <textarea id="base64input" rows="3" placeholder="Paste base64 guesser ticket code here..." aria-label="Guesser ticket base64 code"></textarea>
+
+  <div id="tries">Tries left: --</div>
+  <div id="roundInfo"></div>
+  <div id="message"></div>
+</div>
+
+<script>
+  const maskedEl = document.getElementById("masked");
+  const letterInput = document.getElementById("letterGuess");
+  const posInput = document.getElementById("posGuess");
+  const base64input = document.getElementById("base64input");
+  const loadBtn = document.getElementById("loadcodebtn");
+  const triesEl = document.getElementById("tries");
+  const messageEl = document.getElementById("message");
+  const roundInfoEl = document.getElementById("roundInfo");
+
+  let rounds = []; // array of phrase strings
+  let currentRound = 0;
+  let triesLeft = 30;
+  let displayArray = [];
+
+  function updateDisplay() {
+    maskedEl.value = displayArray.join(" ");
+    triesEl.textContent = `Tries left: ${triesLeft}`;
+    roundInfoEl.textContent = `Round ${currentRound + 1} of ${rounds.length}`;
+  }
+
+  function showMessage(msg, positive) {
+    messageEl.textContent = msg;
+    messageEl.className = positive ? "green" : "red";
+    setTimeout(() => {
+      messageEl.textContent = "";
+      messageEl.className = "";
+    }, 1500);
+  }
+
+  function prepareRound(index) {
+    const phrase = rounds[index];
+    displayArray = [...phrase].map(c => c === " " ? "|" : "_");
+    triesLeft = 30;
+    updateDisplay();
+    letterInput.disabled = false;
+    posInput.disabled = false;
+    letterInput.focus();
+  }
+
+  function endGame(win) {
+    letterInput.disabled = true;
+    posInput.disabled = true;
+    if(win) {
+      showMessage("You completed all rounds! 🎉", true);
+    } else {
+      showMessage("No tries left. Game over.", false);
+      maskedEl.value = rounds[currentRound].split("").map(c => c === " " ? "|" : c).join(" ");
+    }
+  }
+
+  function nextRound() {
+    currentRound++;
+    if(currentRound >= rounds.length) {
+      endGame(true);
+      return;
+    }
+    prepareRound(currentRound);
+  }
+
+  function processGuess() {
+    let letter = letterInput.value.trim().toLowerCase();
+    let pos = parseInt(posInput.value.trim());
+    if(!letter || letter.length === 0 || letter.length > 3 || isNaN(pos)) return;
+
+    const phrase = rounds[currentRound];
+    if(pos < 0 || pos >= phrase.length) {
+      showMessage("Invalid position!", false);
+      return;
+    }
+    if(phrase[pos] === " ") {
+      showMessage("That spot is a space!", false);
+      return;
+    }
+    if(displayArray[pos] !== "_") {
+      showMessage("That spot already guessed!", false);
+      return;
+    }
+    const correctChar = phrase[pos].toLowerCase();
+
+    if(letter === correctChar) {
+      displayArray[pos] = phrase[pos]; // keep case
+      showMessage(["Correct!", "Yep!", "Nice!"][Math.floor(Math.random() * 3)], true);
+    } else {
+      triesLeft--;
+      showMessage(["Wrong.", "Nope.", "Nuh uh."][Math.floor(Math.random() * 3)], false);
+    }
+
+    updateDisplay();
+
+    if(triesLeft <= 0) {
+      endGame(false);
+    } else if(!displayArray.includes("_")) {
+      // Round completed
+      showMessage("Round complete! Moving on...", true);
+      setTimeout(nextRound, 1200);
+    }
+
+    letterInput.value = "";
+    posInput.value = "";
+    letterInput.focus();
+  }
+
+  function loadGuesserTicket(b64) {
+    try {
+      const decoded = atob(b64.trim());
+      // parse all rounds in the format <!--round:X:PHRASE-->
+      const roundRegex = /<!--round:\d+:(.+?)-->/g;
+      let match;
+      rounds = [];
+      while((match = roundRegex.exec(decoded)) !== null) {
+        rounds.push(match[1]);
+      }
+      if(rounds.length === 0) {
+        alert("No rounds found in code.");
+        return;
+      }
+      currentRound = 0;
+      prepareRound(0);
+      showMessage("Guesser ticket loaded!", true);
+    } catch(e) {
+      alert("Invalid base64 or code.");
+    }
+  }
+
+  loadBtn.onclick = () => {
+    const code = base64input.value;
+    if(code.trim()) loadGuesserTicket(code.trim());
+  };
+
+  letterInput.addEventListener("keydown", e => {
+    if(e.key === "Enter") {
+      e.preventDefault();
+      processGuess();
+    }
+  });
+  posInput.addEventListener("keydown", e => {
+    if(e.key === "Enter") {
+      e.preventDefault();
+      processGuess();
+    }
+  });
+</script>
+</body>
+</html>

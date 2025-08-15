@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Guess Ticket Encoder</title>
+  <style>
+    body {
+      background: #111;
+      color: #eee;
+      font-family: 'Segoe UI', sans-serif;
+      padding: 20px;
+    }
+    header {
+      background: #1c1c1c;
+      padding: 15px;
+      text-align: center;
+    }
+    header a {
+      color: #aaf;
+      margin: 0 20px;
+      text-decoration: none;
+      font-weight: bold;
+    }
+    .container {
+      max-width: 700px;
+      margin: auto;
+      padding: 20px;
+      background: #1e1e1e;
+      border-radius: 10px;
+    }
+    .round {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .round input {
+      flex: 1;
+      padding: 10px;
+      font-size: 1rem;
+      border-radius: 5px;
+      border: none;
+      background: #222;
+      color: #fff;
+    }
+    .round button {
+      font-size: 1.2rem;
+      padding: 6px 12px;
+      background: #444;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .round button:hover {
+      background: #666;
+    }
+    #generate {
+      background: #4c8;
+      color: #000;
+      border: none;
+      padding: 12px;
+      font-weight: bold;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 1rem;
+      margin-top: 15px;
+      width: 100%;
+    }
+    #generate:hover {
+      background: #6fa;
+    }
+    textarea {
+      width: 100%;
+      margin-top: 15px;
+      font-family: monospace;
+      font-size: 1rem;
+      padding: 10px;
+      background: #222;
+      border: none;
+      color: #eee;
+      border-radius: 6px;
+      resize: vertical;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="index.html">🔠 Guesser</a>
+    <a href="encoder.html">🛠️ Encoder</a>
+  </header>
+
+  <div class="container">
+    <h2>Create Multi-Round Guess Ticket</h2>
+
+    <div id="rounds">
+      <!-- Dynamic round lines go here -->
+    </div>
+
+    <button onclick="addRound()">➕ Add Line</button>
+
+    <button id="generate">🎁 Generate Guesser Code</button>
+
+    <label for="outputCode">Base64 Output:</label>
+    <textarea id="outputCode" rows="6" readonly></textarea>
+  </div>
+
+  <script>
+    const roundsContainer = document.getElementById("rounds");
+    const outputCode = document.getElementById("outputCode");
+
+    function createRound(index, value = "") {
+      const div = document.createElement("div");
+      div.className = "round";
+      div.dataset.index = index;
+
+      const input = document.createElement("input");
+      input.type = "text";
+      input.placeholder = `Line ${index + 1}`;
+      input.value = value;
+
+      const remove = document.createElement("button");
+      remove.textContent = "➖";
+      remove.onclick = () => {
+        roundsContainer.removeChild(div);
+        renumberRounds();
+      };
+
+      div.appendChild(input);
+      div.appendChild(remove);
+      roundsContainer.appendChild(div);
+    }
+
+    function addRound() {
+      const index = roundsContainer.children.length;
+      createRound(index);
+    }
+
+    function renumberRounds() {
+      Array.from(roundsContainer.children).forEach((child, i) => {
+        child.dataset.index = i;
+        child.querySelector("input").placeholder = `Line ${i + 1}`;
+      });
+    }
+
+    // Start with one line
+    addRound();
+
+    document.getElementById("generate").onclick = () => {
+      const rounds = Array.from(roundsContainer.querySelectorAll(".round input"))
+        .map((input, i) => input.value.trim());
+
+      if (rounds.length === 0 || rounds.some(line => line.length === 0)) {
+        alert("All lines must be filled.");
+        return;
+      }
+
+      if (rounds.some(line => !/^[\x20-\x7E]+$/.test(line))) {
+        alert("Only English characters, symbols, and spaces allowed.");
+        return;
+      }
+
+      // Build multi-line comment-based HTML
+      const html = rounds.map((line, i) => `<!--round:${i + 1}:${line}-->`).join("\n") + "\n<div>_</div>";
+      const encoded = btoa(html);
+      outputCode.value = encoded;
+    };
+  </script>
+</body>
+</html>
